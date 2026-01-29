@@ -1,0 +1,233 @@
+﻿use FlyWithMeDb;
+-- creating table---
+---admin login---
+
+create table AdminLogin(
+AdminId int identity(1,1)primary key,
+UserName varchar(50)Not Null,
+Password varchar(100) not null
+);
+
+--country details---
+create table Country(
+CountryId int identity (1,1)primary key,
+CountryName varchar(50) not null
+);
+--city table --
+create table City(
+CityId int identity (1,1)primary key,
+CityName varchar(50) not null,
+CountryId int not null,
+FOREIGN KEY (CountryId) REFERENCES Country(CountryId)
+
+);
+--airport table--
+create table AirportDetails(
+AirportId int identity(1,1) primary key,
+AirportName varchar(100) not null,
+CityId int  not null,
+ FOREIGN KEY (CityId) REFERENCES City(CityId)
+ );
+
+ --FlightDetailTable---
+ create table FlightDetails(
+ FlightId int identity(1,1)primary key,
+ FlightName varchar(50)not null
+ );
+
+ --flight schedule table---
+ create table FlightSchedule(
+ ScheduleId int identity(1,1) primary key,
+ FlightId int not null,
+ DeptAirportId int not null,
+ ArrAirportId int not null,
+ DeptDate Date not null,
+ DeptTime time not null,
+ ArrDate date not null,
+ ArrTime time not null,
+ FOREIGN KEY (FlightId) REFERENCES FlightDetails (FlightId),
+ FOREIGN KEY (DeptAirportId) REFERENCES AirportDetails(AirportId),
+ FOREIGN KEY (ArrAirportId) REFERENCES AirportDetails(AirportId)
+ );
+ --inserting the harcode valuess--
+ -- admin login--
+ insert into AdminLogin (UserName, Password)
+values ('admin', 'admin123');
+
+---country--
+insert into Country (CountryName)
+values ('India');
+
+insert into Country (CountryName)
+values ('UAE');
+
+insert into Country (CountryName)
+values ('USA');
+
+--city--
+insert into City (CityName, CountryId)
+values ('Kochi', 1);
+
+insert into City (CityName, CountryId)
+values ('Chennai', 1);
+
+insert into City (CityName, CountryId)
+values ('Dubai', 2);
+
+insert into City (CityName, CountryId)
+values ('New York', 3);
+
+--airportdetails---
+insert into AirportDetails (AirportName, CityId)
+values ('Cochin International Airport', 1);
+
+insert into AirportDetails (AirportName, CityId)
+values ('Trivandrum International Airport', 2);
+
+insert into AirportDetails (AirportName, CityId)
+values ('Dubai International Airport', 3);
+
+insert into AirportDetails (AirportName, CityId)
+values ('ABCD International Airport', 4);
+
+-- flight details---
+insert into FlightDetails (FlightName)
+values ('FLI101');
+
+insert into FlightDetails (FlightName)
+values ('FLI202');
+
+insert into FlightDetails (FlightName)
+values ('FLI305');
+--- cehcking----
+select * from AdminLogin;
+select * from Country;
+select * from City;
+select * from AirportDetails;
+select * from FlightDetails;
+
+
+--stored procedure--- admin
+create procedure sp_AdminLogin
+    @UserName varchar(50),
+    @Password varchar(100)
+as
+begin
+    select AdminId, UserName
+    from AdminLogin
+    where UserName = @UserName
+      and Password = @Password;
+end;
+
+-- add flight schedule--
+create procedure sp_AddFlightSchedule
+    @FlightId int,
+    @DepAirportId int,
+    @ArrAirportId int,
+    @DepDate date,
+    @DepTime time,
+    @ArrDate date,
+    @ArrTime time
+as
+begin
+    insert into FlightSchedule
+    (FlightId, DeptAirportId, ArrAirportId, DeptDate, DeptTime, ArrDate, ArrTime)
+    values
+    (@FlightId, @DepAirportId, @ArrAirportId, @DepDate, @DepTime, @ArrDate, @ArrTime);
+end;
+
+---list all flights--
+create procedure sp_ListAllFlights
+as
+begin
+    select 
+        fs.ScheduleId,
+        fd.FlightName,
+        da.AirportName as DepartureAirport,
+        aa.AirportName as ArrivalAirport,
+        fs.DeptDate,
+        fs.DeptTime,
+        fs.ArrDate,
+        fs.ArrTime
+    from FlightSchedule fs
+    join FlightDetails fd on fs.FlightId = fd.FlightId  
+    join AirportDetails da on fs.DeptAirportId = da.AirportId
+    join AirportDetails aa on fs.ArrAirportId = aa.AirportId;
+end;
+-- search by flight id, schedule id---
+create procedure sp_SearchFlight
+    @FlightId int = null,
+    @ScheduleId int = null
+as
+begin
+    -- Search by ScheduleId (highest priority)
+    if @ScheduleId is not null
+    begin
+        select 
+            fs.ScheduleId,
+            fd.FlightName,
+            da.AirportName as DepartureAirport,
+            aa.AirportName as ArrivalAirport,
+            fs.DeptDate,
+            fs.DeptTime,
+            fs.ArrDate,
+            fs.ArrTime
+        from FlightSchedule fs
+        join FlightDetails fd on fs.FlightId = fd.FlightId
+        join AirportDetails da on fs.DeptAirportId = da.AirportId
+        join AirportDetails aa on fs.ArrAirportId = aa.AirportId
+        where fs.ScheduleId = @ScheduleId;
+    end
+
+    -- Search by FlightId
+    else if @FlightId is not null
+    begin
+        select 
+            fs.ScheduleId,
+            fd.FlightName,
+            da.AirportName as DepartureAirport,
+            aa.AirportName as ArrivalAirport,
+            fs.DeptDate,
+            fs.DeptTime,
+            fs.ArrDate,
+            fs.ArrTime
+        from FlightSchedule fs
+        join FlightDetails fd on fs.FlightId = fd.FlightId
+        join AirportDetails da on fs.DeptAirportId = da.AirportId
+        join AirportDetails aa on fs.ArrAirportId = aa.AirportId
+        where fs.FlightId = @FlightId;
+    
+
+ end ;   
+end
+
+
+-- update flight schedule
+create procedure sp_UpdateFlightSchedule
+    @ScheduleId int,
+    @DepAirportId int,
+    @ArrAirportId int,
+    @DepDate date,
+    @DepTime time,
+    @ArrDate date,
+    @ArrTime time
+as
+begin
+    update FlightSchedule
+    set 
+        DeptAirportId = @DepAirportId,
+        ArrAirportId = @ArrAirportId,
+        DeptDate = @DepDate,
+        DeptTime = @DepTime,
+        ArrDate = @ArrDate,
+        ArrTime = @ArrTime
+    where ScheduleId = @ScheduleId;
+end;
+
+
+
+
+
+
+
+
